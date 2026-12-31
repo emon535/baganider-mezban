@@ -19,8 +19,10 @@ import {
   Users,
   UtensilsCrossed,
   AlertCircle,
+  Lock,
 } from 'lucide-react';
 import { EVENT_CONFIG } from './config';
+import { AdminDashboard } from './components/AdminDashboard';
 import {
   fetchSeatStatus,
   RegistrationPayload,
@@ -79,6 +81,9 @@ function downloadIcs() {
 const CONFETTI_COLORS = ['#D92626', '#F59E0B', '#15803D', '#FACC15', '#EA580C', '#22C55E'];
 
 export const App: React.FC = () => {
+  const [isAdminRoute, setIsAdminRoute] = useState(
+    () => window.location.hash === '#admin' || window.location.pathname === '/admin'
+  );
   const [countdown, setCountdown] = useState<CountdownState>(computeCountdown);
   const [seatStatus, setSeatStatus] = useState<SeatStatus>({
     totalSeats: EVENT_CONFIG.totalSeats,
@@ -109,6 +114,13 @@ export const App: React.FC = () => {
     res: RegistrationResponse;
     payload: RegistrationPayload;
   } | null>(null);
+
+  useEffect(() => {
+    const onHash = () =>
+      setIsAdminRoute(window.location.hash === '#admin' || window.location.pathname === '/admin');
+    window.addEventListener('hashchange', onHash);
+    return () => window.removeEventListener('hashchange', onHash);
+  }, []);
 
   useEffect(() => {
     const timer = window.setInterval(() => setCountdown(computeCountdown()), 1000);
@@ -273,8 +285,16 @@ export const App: React.FC = () => {
           )}
         </div>
 
-        {/* Celebratory Confirmation Card (after submit) */}
-        {confirmation ? (
+        {/* Main Content or Admin Dashboard */}
+        {isAdminRoute ? (
+          <AdminDashboard
+            onBack={() => {
+              window.location.hash = '';
+              setIsAdminRoute(false);
+              loadSeats();
+            }}
+          />
+        ) : confirmation ? (
           <section className="confirmation-card">
             <div className="confetti-burst" aria-hidden="true">
               {Array.from({ length: 24 }).map((_, i) => (
@@ -860,7 +880,18 @@ export const App: React.FC = () => {
         <footer className="site-footer">
           <p>
             <strong>{EVENT_CONFIG.orgName}</strong> · বাগানীদের মেজবান ২০২৭ ·{' '}
-            <a href={`mailto:${EVENT_CONFIG.contactEmail}`}>{EVENT_CONFIG.contactEmail}</a>
+            <a href={`mailto:${EVENT_CONFIG.contactEmail}`}>{EVENT_CONFIG.contactEmail}</a> ·{' '}
+            <button
+              type="button"
+              className="footer-admin-btn"
+              onClick={() => {
+                window.location.hash = 'admin';
+                setIsAdminRoute(true);
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
+            >
+              <Lock size={12} /> Organizer Admin
+            </button>
           </p>
         </footer>
       </main>

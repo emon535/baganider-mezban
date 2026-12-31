@@ -22,6 +22,12 @@ export interface RegistrationPayload {
   notes: string;
 }
 
+export interface StoredRegistration extends RegistrationPayload {
+  bookingId: string;
+  createdAt: string;
+  totalSeats: number;
+}
+
 export interface RegistrationResponse {
   ok: boolean;
   bookingId: string;
@@ -31,113 +37,99 @@ export interface RegistrationResponse {
   source: 'live' | 'local-preview';
 }
 
-const LOCAL_STORAGE_KEY = 'bgs_mezban_preview_bookings_v1';
-
-interface LocalBooking extends RegistrationPayload {
-  bookingId: string;
-  createdAt: string;
-}
-
-function getLocalBookings(): LocalBooking[] {
-  try {
-    const raw = localStorage.getItem(LOCAL_STORAGE_KEY);
-    return raw ? (JSON.parse(raw) as LocalBooking[]) : [];
-  } catch {
-    return [];
-  }
+export interface AdminDashboardData {
+  totalSeats: number;
+  seatsBooked: number;
+  seatsRemaining: number;
+  registrationsCount: number;
+  totalFeePaid: number;
+  totalFeePending: number;
+  paidCount: number;
+  pendingCount: number;
+  registrations: StoredRegistration[];
 }
 
 export async function fetchSeatStatus(): Promise<SeatStatus> {
-  const url = EVENT_CONFIG.appsScriptUrl.trim();
-  if (url) {
-    const res = await fetch(url, { method: 'GET' });
-    if (!res.ok) {
-      throw new Error(`Could not load live seat count (HTTP ${res.status}).`);
-    }
-    const data = await res.json();
-    return {
-      totalSeats: Number(data.totalSeats ?? EVENT_CONFIG.totalSeats),
-      seatsBooked: Number(data.seatsBooked ?? 0),
-      seatsRemaining: Number(data.seatsRemaining ?? EVENT_CONFIG.totalSeats),
-      registrationsCount: Number(data.registrationsCount ?? 0),
-      source: 'live',
-    };
+  const res = await fetch('/api/seats', { method: 'GET', cache: 'no-store' });
+  if (!res.ok) {
+    throw new Error(`Could not load live seat count (HTTP ${res.status}).`);
   }
-
-  // Local preview mode (until Google Apps Script URL is connected)
-  const bookings = getLocalBookings();
-  const seatsBooked = bookings.reduce(
-    (sum, b) => sum + b.guestsAge5Plus + b.guestsUnder5,
-    0
-  );
+  const data = await res.json();
   return {
-    totalSeats: EVENT_CONFIG.totalSeats,
-    seatsBooked,
-    seatsRemaining: Math.max(0, EVENT_CONFIG.totalSeats - seatsBooked),
-    registrationsCount: bookings.length,
-    source: 'local-preview',
+    totalSeats: Number(data.totalSeats ?? EVENT_CONFIG.totalSeats),
+    seatsBooked: Number(data.seatsBooked ?? 0),
+    seatsRemaining: Number(data.seatsRemaining ?? EVENT_CONFIG.totalSeats),
+    registrationsCount: Number(data.registrationsCount ?? 0),
+    source: 'live',
   };
 }
 
 export async function submitRegistration(
   payload: RegistrationPayload
 ): Promise<RegistrationResponse> {
-  const url = EVENT_CONFIG.appsScriptUrl.trim();
+  const res = await fetch('/api/register', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
 
-  if (url) {
-    // text/plain avoids CORS preflight OPTIONS while still sending valid JSON to Apps Script
-    const res = await fetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify(payload),
-    });
-
-    if (!res.ok) {
-      throw new Error(`Registration failed (HTTP ${res.status}). Please try again.`);
-    }
-
-    const data = await res.json();
-    if (!data.ok) {
-      throw new Error(data.error || 'Could not complete registration.');
-    }
-
-    return {
-      ok: true,
-      bookingId: data.bookingId,
-      seatsBooked: Number(data.seatsBooked),
-      seatsRemaining: Number(data.seatsRemaining),
-      message: data.message,
-      source: 'live',
-    };
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || !data.ok) {
+    throw new Error(data.error || `Registration failed (HTTP ${res.status}).`);
   }
 
-  // Local preview fallback
-  const bookings = getLocalBookings();
-  const requestedSeats = payload.guestsAge5Plus + payload.guestsUnder5;
-  const currentBooked = bookings.reduce(
-    (sum, b) => sum + b.guestsAge5Plus + b.guestsUnder5,
-    0
-  );
-
-  if (currentBooked + requestedSeats > EVENT_CONFIG.totalSeats) {
-    throw new Error(
-      `Only ${Math.max(0, EVENT_CONFIG.totalSeats - currentBooked)} seats left.`
-    );
-  }
-
-  const bookingId = `BGS-${Math.floor(1000 + Math.random() * 9000)}`;
-  const next: LocalBooking[] = [
-    ...bookings,
-    { ...payload, bookingId, createdAt: new Date().toISOString() },
-  ];
-  localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(next));
-
-  const seatsBooked = currentBooked + requestedSeats;
   return {
     ok: true,
-    bookingId,
-    seatsBooked,
-    seatsRemaining: Math.max(0, EVENT_CONFIG.totalSeats - seatsBooked),
-    source: 'local-preview',
+    bookingId: data.bookingId,
+    seatsBooked: Number(data.seatsBooked),
+    seatsRemaining: Number(data.seatsRemaining),
+    source: 'live',
   };
+}
+
+export async function fetchAdminData(password: string): Promise<AdminDashboardData> {
+  const res = await fetch('/api/admin', {
+    method: 'GET',
+    headers: { 'x-admin-password': password },
+    cache: 'no-store',
+  });
+  const data = await res.json().catch(() => ({}));
+  if (res.status === 401) {
+    throw new Error('ভুল পাসওয়ার্ড! আবার চেষ্টা করুন।');
+  }
+  if (!res.ok || !data.ok) {
+    throw new Error(data.error || `Failed to load admin data (HTTP ${res.status}).`);
+  }
+  return data as AdminDashboardData;
+}
+
+export async function updateBookingStatus(
+  password: string,
+  bookingId: string,
+  paymentStatus: 'Paid' | 'Pending'
+): Promise<StoredRegistration> {
+  const res = await fetch('/api/admin', {
+    method: 'PATCH',
+    headers: {
+      'Content-Type': 'application/json',
+      'x-admin-password': password,
+    },
+    body: JSON.stringify({ bookingId, paymentStatus }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || !data.ok) {
+    throw new Error(data.error || 'Failed to update payment status.');
+  }
+  return data.registration as StoredRegistration;
+}
+
+export async function deleteBooking(password: string, bookingId: string): Promise<void> {
+  const res = await fetch(`/api/admin?bookingId=${encodeURIComponent(bookingId)}`, {
+    method: 'DELETE',
+    headers: { 'x-admin-password': password },
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || !data.ok) {
+    throw new Error(data.error || 'Failed to delete booking.');
+  }
 }
