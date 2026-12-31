@@ -244,9 +244,29 @@ export const App: React.FC = () => {
     setSubmitError(null);
   };
 
+  const shareUrl = `${window.location.origin}${window.location.pathname}`;
+
+  const handleShareEvent = async () => {
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      setCopiedField('share');
+      window.setTimeout(() => setCopiedField(null), 2200);
+    } catch {
+      // Fallback for older browsers
+      const input = document.createElement('input');
+      input.value = shareUrl;
+      document.body.appendChild(input);
+      input.select();
+      document.execCommand('copy');
+      document.body.removeChild(input);
+      setCopiedField('share');
+      window.setTimeout(() => setCopiedField(null), 2200);
+    }
+  };
+
   const shareWhatsApp = () => {
     const text = encodeURIComponent(
-      `বাগানীদের মেজবান ২০২৭ (Green Shelter Society UK)!\nতারিখ: ২৪ জানুয়ারি ২০২৭, দুপুর ১২টা–রাত ৮টা\nস্থান: The Howard Memorial Hall, Kent (ME8 0PN)\nসীমিত আসন (২০০টি) — এখনই রেজিস্ট্রেশন করুন: ${window.location.href}`
+      `বাগানীদের মেজবান ২০২৭ (Green Shelter Society UK)!\nতারিখ: ২৪ জানুয়ারি ২০২৭, দুপুর ১২টা–রাত ৮টা\nস্থান: The Howard Memorial Hall, Kent (ME8 0PN)\nসীমিত আসন (২০০টি) — এখনই রেজিস্ট্রেশন করুন: ${shareUrl}`
     );
     window.open(`https://wa.me/?text=${text}`, '_blank', 'noopener,noreferrer');
   };
@@ -526,8 +546,12 @@ export const App: React.FC = () => {
                   <button type="button" className="chip-btn" onClick={downloadIcs}>
                     <Calendar size={14} /> Save Date
                   </button>
+                  <button type="button" className="chip-btn" onClick={handleShareEvent}>
+                    {copiedField === 'share' ? <Check size={14} /> : <Copy size={14} />}
+                    {copiedField === 'share' ? 'Link Copied!' : 'Copy Link'}
+                  </button>
                   <button type="button" className="chip-btn" onClick={shareWhatsApp}>
-                    <Share2 size={14} /> Share Event
+                    <Share2 size={14} /> WhatsApp
                   </button>
                 </div>
               </div>
