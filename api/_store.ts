@@ -109,14 +109,14 @@ export async function deleteRegistrationById(bookingId: string): Promise<boolean
 }
 
 export function summarizeSeats(records: StoredRegistration[]) {
-  const seatsBooked = records.reduce(
-    (sum, r) => sum + (Number(r.totalSeats) || Number(r.guestsAge5Plus || 0) + Number(r.guestsUnder5 || 0)),
-    0
-  );
+  // Only 5+ paying guests count toward the 200-seat (£1,000) capacity
+  const seatsBooked = records.reduce((sum, r) => sum + Number(r.guestsAge5Plus || 0), 0);
+  const childrenUnder5Total = records.reduce((sum, r) => sum + Number(r.guestsUnder5 || 0), 0);
   return {
     totalSeats: TOTAL_SEATS,
     seatsBooked,
     seatsRemaining: Math.max(0, TOTAL_SEATS - seatsBooked),
+    childrenUnder5Total,
     registrationsCount: records.length,
   };
 }

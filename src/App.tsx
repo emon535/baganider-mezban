@@ -147,9 +147,8 @@ export const App: React.FC = () => {
   }, [loadSeats]);
 
   const totalFee = guestsAge5Plus * EVENT_CONFIG.feePerPersonGbp;
-  const requestedSeats = guestsAge5Plus + guestsUnder5;
   const isFull = seatStatus.seatsRemaining <= 0;
-  const exceedsSeats = requestedSeats > seatStatus.seatsRemaining;
+  const exceedsSeats = guestsAge5Plus > seatStatus.seatsRemaining;
   const bookedPercent = Math.min(
     100,
     Math.round((seatStatus.seatsBooked / Math.max(1, seatStatus.totalSeats)) * 100)
@@ -796,7 +795,7 @@ export const App: React.FC = () => {
                         type="button"
                         onClick={() =>
                           setGuestsAge5Plus((n) =>
-                            Math.min(Math.max(1, seatStatus.seatsRemaining - guestsUnder5), n + 1)
+                            Math.min(Math.max(1, seatStatus.seatsRemaining), n + 1)
                           )
                         }
                         aria-label="Increase guests 5+"
@@ -809,7 +808,7 @@ export const App: React.FC = () => {
                   <div className="stepper-box">
                     <div>
                       <strong>শিশু (৫ বছরের নিচে) · ফ্রি</strong>
-                      <small>Children under 5 years (Free)</small>
+                      <small>Children under 5 (Free, not counted in 200 seats)</small>
                     </div>
                     <div className="stepper-controls">
                       <button
@@ -822,11 +821,7 @@ export const App: React.FC = () => {
                       <span className="stepper-val">{guestsUnder5}</span>
                       <button
                         type="button"
-                        onClick={() =>
-                          setGuestsUnder5((n) =>
-                            Math.min(Math.max(0, seatStatus.seatsRemaining - guestsAge5Plus), n + 1)
-                          )
-                        }
+                        onClick={() => setGuestsUnder5((n) => Math.min(10, n + 1))}
                         aria-label="Increase children under 5"
                       >
                         <Plus size={15} />
@@ -937,7 +932,9 @@ export const App: React.FC = () => {
                     ? 'রেজিস্ট্রেশন জমা হচ্ছে...'
                     : isFull
                     ? 'সব ২০০টি আসন পূর্ণ হয়ে গেছে'
-                    : `আসন নিশ্চিত করুন (${requestedSeats} জন · £${totalFee})`}
+                    : `আসন নিশ্চিত করুন (${guestsAge5Plus} জন · £${totalFee}${
+                        guestsUnder5 > 0 ? ` + ${guestsUnder5} শিশু ফ্রি` : ''
+                      })`}
                 </button>
               </form>
             </section>

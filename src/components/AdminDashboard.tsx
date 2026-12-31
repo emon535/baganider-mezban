@@ -270,17 +270,19 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBack }) => {
       <div className="admin-kpi-grid">
         <div className="admin-kpi">
           <span>
-            <Users size={15} /> Seats Booked
+            <Users size={15} /> Seats (5+ Paying)
           </span>
           <strong>
             {data.seatsBooked} / {data.totalSeats}
           </strong>
-          <small>{data.registrationsCount} registrations</small>
+          <small>
+            {data.registrationsCount} bookings · +{data.childrenUnder5Total ?? 0} kids (&lt;5)
+          </small>
         </div>
         <div className="admin-kpi">
           <span>Seats Remaining</span>
           <strong className="text-green">{data.seatsRemaining}</strong>
-          <small>out of 200 capacity</small>
+          <small>200 paid seats = £1,000 goal</small>
         </div>
         <div className="admin-kpi">
           <span>

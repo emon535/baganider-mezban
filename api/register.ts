@@ -42,9 +42,10 @@ export async function POST(request: Request) {
 
     const existing = await listRegistrations();
     const current = summarizeSeats(existing);
-    const requestedSeats = guestsAge5Plus + guestsUnder5;
+    const totalAttendees = guestsAge5Plus + guestsUnder5;
 
-    if (current.seatsBooked + requestedSeats > TOTAL_SEATS) {
+    // Only 5+ paying guests count toward the 200-seat limit
+    if (current.seatsBooked + guestsAge5Plus > TOTAL_SEATS) {
       return Response.json(
         {
           ok: false,
@@ -70,7 +71,7 @@ export async function POST(request: Request) {
       isBgsMember,
       guestsAge5Plus,
       guestsUnder5,
-      totalSeats: requestedSeats,
+      totalSeats: totalAttendees,
       totalFeeGbp: guestsAge5Plus * 5,
       paymentStatus,
       paymentReference,
@@ -81,7 +82,7 @@ export async function POST(request: Request) {
 
     await saveRegistration(record);
 
-    const seatsBooked = current.seatsBooked + requestedSeats;
+    const seatsBooked = current.seatsBooked + guestsAge5Plus;
     return Response.json(
       {
         ok: true,

@@ -43,6 +43,7 @@ export interface AdminDashboardData {
   totalSeats: number;
   seatsBooked: number;
   seatsRemaining: number;
+  childrenUnder5Total?: number;
   registrationsCount: number;
   totalFeePaid: number;
   totalFeePending: number;
