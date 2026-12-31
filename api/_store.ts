@@ -18,6 +18,8 @@ export interface StoredRegistration {
   totalFeeGbp: number;
   paymentStatus: 'Paid' | 'Pending';
   paymentReference: string;
+  payerBankName: string;
+  payerAccountName: string;
   notes: string;
 }
 

@@ -105,6 +105,8 @@ export const App: React.FC = () => {
   const [guestsUnder5, setGuestsUnder5] = useState(0);
   const [paymentStatus, setPaymentStatus] = useState<'Paid' | 'Pending'>('Paid');
   const [paymentReference, setPaymentReference] = useState('');
+  const [payerBankName, setPayerBankName] = useState('');
+  const [payerAccountName, setPayerAccountName] = useState('');
   const [notes, setNotes] = useState('');
 
   const [copiedField, setCopiedField] = useState<string | null>(null);
@@ -154,13 +156,16 @@ export const App: React.FC = () => {
   );
 
   const suggestedRef = useMemo(() => {
-    const clean = fullName
+    const countCode =
+      guestsUnder5 > 0 ? `${guestsAge5Plus}A${guestsUnder5}C` : `${guestsAge5Plus}A`;
+    const firstWord = fullName
       .trim()
-      .toUpperCase()
-      .replace(/[^A-Z0-9]+/g, '')
+      .split(/\s+/)[0]
+      ?.toUpperCase()
+      .replace(/[^A-Z0-9]/g, '')
       .slice(0, 10);
-    return clean ? `MEZBAN-${clean}` : 'MEZBAN-YOURNAME';
-  }, [fullName]);
+    return firstWord ? `${countCode}-${firstWord}` : `${countCode}-NAME`;
+  }, [fullName, guestsAge5Plus, guestsUnder5]);
 
   const handleCopy = async (label: string, text: string) => {
     try {
@@ -180,8 +185,8 @@ export const App: React.FC = () => {
       setSubmitError('অনুগ্রহ করে আপনার নাম, শহর এবং ফেসবুক আইডি পূরণ করুন।');
       return;
     }
-    if (paymentStatus === 'Paid' && !paymentReference.trim()) {
-      setSubmitError('পেমেন্ট করে থাকলে অনুগ্রহ করে আপনার Payment Reference লিখুন।');
+    if (paymentStatus === 'Paid' && (!paymentReference.trim() || !payerBankName.trim() || !payerAccountName.trim())) {
+      setSubmitError('পেমেন্ট করে থাকলে কোন ব্যাংক থেকে পাঠিয়েছেন, অ্যাকাউন্টের নাম এবং Payment Reference পূরণ করুন।');
       return;
     }
     if (exceedsSeats) {
@@ -200,6 +205,8 @@ export const App: React.FC = () => {
       totalFeeGbp: totalFee,
       paymentStatus,
       paymentReference: paymentReference.trim(),
+      payerBankName: payerBankName.trim(),
+      payerAccountName: payerAccountName.trim(),
       notes: notes.trim(),
     };
 
@@ -231,6 +238,8 @@ export const App: React.FC = () => {
     setGuestsUnder5(0);
     setPaymentStatus('Paid');
     setPaymentReference('');
+    setPayerBankName('');
+    setPayerAccountName('');
     setNotes('');
     setSubmitError(null);
   };
@@ -627,7 +636,10 @@ export const App: React.FC = () => {
 
                   <div className="bank-row bank-row-ref">
                     <div>
-                      <small>Suggested Reference</small>
+                      <small>
+                        Suggested Reference ({guestsAge5Plus}A = 5+ yrs
+                        {guestsUnder5 > 0 ? `, ${guestsUnder5}C = <5 yrs` : ''})
+                      </small>
                       <strong className="mono">{suggestedRef}</strong>
                     </div>
                     <button
@@ -823,6 +835,37 @@ export const App: React.FC = () => {
                   </div>
                 </div>
 
+                {/* Sender Bank & Account Name (shown when Paid) */}
+                {paymentStatus === 'Paid' && (
+                  <div className="form-grid-2">
+                    <label className="input-group">
+                      <span>
+                        কোন ব্যাংক থেকে পাঠিয়েছেন / Your Bank <em className="req">*</em>
+                      </span>
+                      <input
+                        type="text"
+                        required
+                        placeholder="e.g. Barclays, Monzo, Lloyds, HSBC"
+                        value={payerBankName}
+                        onChange={(e) => setPayerBankName(e.target.value)}
+                      />
+                    </label>
+
+                    <label className="input-group">
+                      <span>
+                        অ্যাকাউন্টের নাম / Sender Account Name <em className="req">*</em>
+                      </span>
+                      <input
+                        type="text"
+                        required
+                        placeholder="Name on the bank account used"
+                        value={payerAccountName}
+                        onChange={(e) => setPayerAccountName(e.target.value)}
+                      />
+                    </label>
+                  </div>
+                )}
+
                 {/* Payment Reference */}
                 <label className="input-group">
                   <div className="label-row">
@@ -843,8 +886,8 @@ export const App: React.FC = () => {
                     required={paymentStatus === 'Paid'}
                     placeholder={
                       paymentStatus === 'Paid'
-                        ? 'ব্যাংক ট্রান্সফারে যে রেফারেন্স দিয়েছেন তা লিখুন'
-                        : 'পেমেন্ট করার সময় যে রেফারেন্স ব্যবহার করবেন (ঐচ্ছিক)'
+                        ? `e.g. ${suggestedRef} (ব্যাংক ট্রান্সফারে দেওয়া রেফারেন্স)`
+                        : `e.g. ${suggestedRef} (পেমেন্ট করার সময় যে রেফারেন্স ব্যবহার করবেন)`
                     }
                     value={paymentReference}
                     onChange={(e) => setPaymentReference(e.target.value)}

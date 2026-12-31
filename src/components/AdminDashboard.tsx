@@ -42,6 +42,8 @@ function exportToExcelCsv(rows: StoredRegistration[]) {
     'Total Fee (£)',
     'Payment Status',
     'Payment Reference',
+    'Sender Bank',
+    'Sender Account Name',
     'Notes',
   ];
 
@@ -70,6 +72,8 @@ function exportToExcelCsv(rows: StoredRegistration[]) {
         r.totalFeeGbp,
         r.paymentStatus,
         r.paymentReference,
+        r.payerBankName || '',
+        r.payerAccountName || '',
         r.notes,
       ]
         .map(escape)
@@ -177,7 +181,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBack }) => {
         r.facebookId.toLowerCase().includes(q) ||
         r.phone.toLowerCase().includes(q) ||
         r.bookingId.toLowerCase().includes(q) ||
-        r.paymentReference.toLowerCase().includes(q)
+        r.paymentReference.toLowerCase().includes(q) ||
+        (r.payerBankName || '').toLowerCase().includes(q) ||
+        (r.payerAccountName || '').toLowerCase().includes(q)
       );
     });
   }, [data, search, filterStatus]);
@@ -377,7 +383,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBack }) => {
                       {r.paymentStatus}
                     </span>
                     {r.paymentReference && (
-                      <div className="cell-sub mono">{r.paymentReference}</div>
+                      <div className="cell-sub mono">Ref: {r.paymentReference}</div>
+                    )}
+                    {r.payerBankName && (
+                      <div className="cell-sub">Bank: {r.payerBankName}</div>
+                    )}
+                    {r.payerAccountName && (
+                      <div className="cell-sub">Acc: {r.payerAccountName}</div>
                     )}
                   </td>
                   <td>

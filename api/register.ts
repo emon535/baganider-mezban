@@ -19,6 +19,8 @@ export async function POST(request: Request) {
     const guestsUnder5 = Math.max(0, Math.min(20, Math.floor(Number(body.guestsUnder5 || 0))));
     const paymentStatus = body.paymentStatus === 'Pending' ? 'Pending' : 'Paid';
     const paymentReference = String(body.paymentReference || '').trim();
+    const payerBankName = String(body.payerBankName || '').trim();
+    const payerAccountName = String(body.payerAccountName || '').trim();
     const notes = String(body.notes || '').trim();
 
     if (!fullName || !town || !facebookId) {
@@ -28,9 +30,12 @@ export async function POST(request: Request) {
       );
     }
 
-    if (paymentStatus === 'Paid' && !paymentReference) {
+    if (paymentStatus === 'Paid' && (!paymentReference || !payerBankName || !payerAccountName)) {
       return Response.json(
-        { ok: false, error: 'পেমেন্ট করে থাকলে Payment Reference দেওয়া আবশ্যক।' },
+        {
+          ok: false,
+          error: 'পেমেন্ট করে থাকলে কোন ব্যাংক, অ্যাকাউন্টের নাম এবং Payment Reference পূরণ করুন।',
+        },
         { status: 400 }
       );
     }
@@ -69,6 +74,8 @@ export async function POST(request: Request) {
       totalFeeGbp: guestsAge5Plus * 5,
       paymentStatus,
       paymentReference,
+      payerBankName,
+      payerAccountName,
       notes,
     };
 
